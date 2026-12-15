@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>わたしのスタンプ日記 - 思い出ブック製本対応</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts（完全フリーフォント：丸ゴシック・手書き風・明朝体・ポップ体） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Shippori+Mincho:wght@500;700&family=Yomogi&family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+        body {
+            font-family: 'Zen Maru Gothic', -apple-system, BlinkMacSystemFont, "Hiragino Maru Gothic ProN", sans-serif;
+            background: linear-gradient(180deg, #ffe6f0 0%, #fff5f8 50%, #ffeef4 100%);
+            color: #6e4e4e;
+            min-height: 100vh;
+        }
+
+        /* フリーフォント切替用クラス */
+        .font-maru { font-family: 'Zen Maru Gothic', sans-serif; }
+        .font-yomogi { font-family: 'Yomogi', cursive, sans-serif; }
+        .font-mincho { font-family: 'Shippori Mincho', serif; }
+        .font-pop { font-family: 'M PLUS Rounded 1c', sans-serif; }
+
+        /* ページ背景テーマ用クラス */
+        .bg-theme-pink {
+            background-color: #fff7fa;
+            border-color: #ffc2d6;
+        }
+        .bg-theme-cream {
+            background-color: #fffdf5;
+            border-color: #f3dfb9;
+        }
+        .bg-theme-lavender {
+            background-color: #f8f5ff;
+            border-color: #d8c8ff;
+        }
+        .bg-theme-dots {
+            background-color: #fff8fb;
+            background-image: radial-gradient(#ffc7dc 1.5px, transparent 1.5px);
+            background-size: 16px 16px;
+            border-color: #ffb8d2;
+        }
+
+        /* スタンプ押下アニメーション */
+        @keyframes popStamp {
+            0% { transform: scale(0.3) rotate(-15deg); opacity: 0; }
+            70% { transform: scale(1.2) rotate(5deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-stamp {
+            animation: popStamp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* 白うさぎのぴょこっとホップアニメーション */
+        @keyframes bunnyHop {
+            0%, 100% { transform: translateY(0) scale(1); }
+            45% { transform: translateY(-7px) scale(1.06); }
+        }
+        .bunny-hop {
+            animation: bunnyHop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* 印刷用スタイル（まとめて本にする：物質化機能） */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printModal, #printModal * {
+                visibility: visible;
+            }
+            #printModal {
+                position: absolute;
+                inset: 0;
+                background: #ffffff !important;
+                padding: 0 !important;
+                display: block !important;
+            }
+            #printModalCard {
+                box-shadow: none !important;
+                border: none !important;
+                max-width: 100% !important;
+                max-height: none !important;
+                overflow: visible !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="pb-12 pt-4 px-3 sm:px-5">
+    <main class="max-w-2xl mx-auto space-y-4">
+
+        <!-- アプリヘッダー -->
+        <header class="flex flex-wrap items-center justify-between gap-2">
+            <h1 class="text-lg sm:text-xl font-black text-rose-600 flex items-center gap-1.5 tracking-wide">
+                <span>🍓</span>
+                <span>わたしのスタンプ日記</span>
+            </h1>
+            <div class="flex items-center gap-2">
+                <span id="streakBadge"
+                    class="bg-white border-2 border-pink-200 rounded-full px-3 py-1 text-xs font-extrabold text-rose-600 shadow-2xs flex items-center gap-1">
+                    🔥 連続 1日記録中！
+                </span>
+                <button type="button" onclick="resetDemoState()" title="初期状態（1マス目🍓）に戻す"
+                    class="bg-white/90 hover:bg-white border border-pink-200 text-rose-400 hover:text-rose-600 text-[11px] font-bold px-2.5 py-1 rounded-full transition">
+                    ↺ リセット
+                </button>
+            </div>
+        </header>
+
+        <!-- ① スタンプラリーカード（コンパクト白うさぎ1種・15個のハート型マス） -->
+        <section class="relative mb-7">
+            <div class="bg-white border-2 border-pink-200 rounded-[1.7rem] px-3 sm:px-5 pt-3 pb-8 shadow-sm relative">
+                <!-- 内側のステッチ枠 -->
+                <div class="absolute inset-1.5 border border-dashed border-pink-200 rounded-[1.35rem] pointer-events-none"></div>
+
+                <!-- カード見出し -->
+                <div class="relative flex items-center justify-center mb-2">
+                    <h2 class="text-base sm:text-lg font-black text-rose-600 tracking-wider flex items-center gap-1.5">
+                        <span class="text-pink-400 text-sm">♥</span>
+                        <span>スタンプラリー</span>
+                        <span class="text-pink-400 text-sm">♥</span>
+                    </h2>
+                    <span id="stampProgressText"
+                        class="absolute right-1 bg-pink-50 border border-pink-200 text-rose-600 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">
+                        1 / 15
+                    </span>
+                </div>
+
+                <!-- 15個のハート型スタンプグリッド（5列×3行・コンパクト設計） -->
+                <div id="heartStampGrid" class="grid grid-cols-5 gap-1 sm:gap-1.5 max-w-md mx-auto relative z-10">
+                    <!-- JavaScriptで15個のハートマスを生成 -->
+                </div>
+            </div>
+
+            <!-- カード下部中央のゆるふわ白うさぎ＆吹き出し -->
+            <div id="bunnyMascotBox" onclick="interactWithBunny()" title="タップしてね！"
+                class="absolute left-1/2 -bottom-6 -translate-x-1/2 flex items-end gap-1.5 z-20 cursor-pointer select-none">
+                <div id="bunnySvgContainer" class="w-16 h-13 sm:w-[70px] sm:h-[56px]">
+                    <svg viewBox="0 0 140 110" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                        <!-- 左耳 -->
+                        <path d="M48 48 C34 22, 32 6, 44 5 C55 4, 60 22, 61 45" fill="#ffffff" stroke="#6e4e4e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M46 42 C39 24, 39 13, 45 12 C51 11, 54 24, 55 41" fill="#ffd1e1"/>
+                        <!-- 右耳 -->
+                        <path d="M92 48 C106 22, 108 6, 96 5 C85 4, 80 22, 79 45" fill="#ffffff" stroke="#6e4e4e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M94 42 C101 24, 101 13, 95 12 C89 11, 86 24, 85 41" fill="#ffd1e1"/>
+                        <!-- もちもちの顔輪郭 -->
+                        <path d="M35 76 C32 54, 48 42, 70 42 C92 42, 108 54, 105 76 C103 91, 89 98, 70 98 C51 98, 37 91, 35 76 Z" fill="#ffffff" stroke="#6e4e4e" stroke-width="3.2"/>
+                        <!-- うるうるお目々 -->
+                        <circle cx="55" cy="68" r="4.6" fill="#593c3c"/>
+                        <circle cx="53.5" cy="66.3" r="1.7" fill="#ffffff"/>
+                        <circle cx="85" cy="68" r="4.6" fill="#593c3c"/>
+                        <circle cx="83.5" cy="66.3" r="1.7" fill="#ffffff"/>
+                        <!-- ぽわっとチーク -->
+                        <ellipse cx="45" cy="75" rx="6" ry="3.6" fill="#ffb8d2" opacity="0.75"/>
+                        <ellipse cx="95" cy="75" rx="6" ry="3.6" fill="#ffb8d2" opacity="0.75"/>
+                        <!-- ちっちゃなお鼻とお口（ω） -->
+                        <ellipse cx="70" cy="73" rx="2.6" ry="1.9" fill="#ff85b3"/>
+                        <path d="M64 77 Q67 81 70 77 Q73 81 76 77" fill="none" stroke="#6e4e4e" stroke-width="2.4" stroke-linecap="round"/>
+                        <!-- 首元のパステルピンクリボン -->
+                        <path d="M70 96 L58 90 L60 102 Z" fill="#ff85b3" stroke="#6e4e4e" stroke-width="2" stroke-linejoin="round"/>
+                        <path d="M70 96 L82 90 L80 102 Z" fill="#ff85b3" stroke="#6e4e4e" stroke-width="2" stroke-linejoin="round"/>
+                        <circle cx="70" cy="96" r="3.4" fill="#ffd1e1" stroke="#6e4e4e" stroke-width="2"/>
+                        <!-- ひょっこり両手 -->
+                        <path d="M32 94 C24 86, 28 76, 37 79 C43 81, 44 90, 40 96" fill="#ffffff" stroke="#6e4e4e" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M108 94 C116 86, 112 76, 103 79 C97 81, 96 90, 100 96" fill="#ffffff" stroke="#6e4e4e" stroke-width="3" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div id="bunnySpeechBubble"
+                    class="bg-white border-2 border-pink-300 rounded-2xl px-3 py-1 text-[11px] sm:text-xs font-extrabold text-rose-600 whitespace-nowrap shadow-xs mb-2.5">
+                    今日もおつかれさま💖✨
+                </div>
+            </div>
+        </section>
+
+        <!-- ② 日記の記録・カスタム機能（好みのフリーフォント・背景デザイン・スタンプ・写真） -->
+        <section id="diaryEditorCard" class="bg-theme-pink font-maru border-2 border-pink-200 rounded-[1.5rem] p-4 shadow-sm space-y-3 transition-colors">
+            <!-- 日付＆本日のスタンプ状況 -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span id="todayDateLabel"
+                    class="bg-white/90 border border-pink-200 text-rose-600 text-xs font-extrabold px-3 py-1 rounded-full flex items-center gap-1">
+                    📅 2026年12月12日（土）
+                </span>
+                <span id="todayStampStatus" class="text-[11px] font-bold text-rose-600">
+                    ✨ 今日のスタンプを押せます（1日1回）
+                </span>
+            </div>
+
+            <!-- カスタムツールバー：フリーフォント4種＆背景デザイン4種 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white/80 border border-dashed border-pink-200 rounded-2xl px-3 py-2">
+                <div class="flex flex-wrap items-center gap-1">
+                    <span class="text-[11px] font-bold text-rose-800 mr-0.5">✒️ フォント:</span>
+                    <button type="button" data-font="font-maru" onclick="selectFont('font-maru')"
+                        class="font-select-btn font-maru text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500 text-white border border-rose-500 transition">
+                        丸ゴシック
+                    </button>
+                    <button type="button" data-font="font-yomogi" onclick="selectFont('font-yomogi')"
+                        class="font-select-btn font-yomogi text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white text-rose-800 border border-pink-200 hover:bg-pink-50 transition">
+                        手書き風
+                    </button>
+                    <button type="button" data-font="font-mincho" onclick="selectFont('font-mincho')"
+                        class="font-select-btn font-mincho text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white text-rose-800 border border-pink-200 hover:bg-pink-50 transition">
+                        明朝体
+                    </button>
+                    <button type="button" data-font="font-pop" onclick="selectFont('font-pop')"
+                        class="font-select-btn font-pop text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white text-rose-800 border border-pink-200 hover:bg-pink-50 transition">
+                        ポップ体
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] font-bold text-rose-800">🎨 背景:</span>
+                    <button type="button" data-theme="bg-theme-pink" onclick="selectTheme('bg-theme-pink')" title="パステルピンク"
+                        class="theme-swatch-btn w-5 h-5 rounded-full bg-[#ffe6f0] border-2 border-rose-500 ring-2 ring-pink-200 transition"></button>
+                    <button type="button" data-theme="bg-theme-cream" onclick="selectTheme('bg-theme-cream')" title="クリーム"
+                        class="theme-swatch-btn w-5 h-5 rounded-full bg-[#fff5d6] border-2 border-amber-300 transition"></button>
+                    <button type="button" data-theme="bg-theme-lavender" onclick="selectTheme('bg-theme-lavender')" title="ラベンダー"
+                        class="theme-swatch-btn w-5 h-5 rounded-full bg-[#ece3ff] border-2 border-purple-300 transition"></button>
+                    <button type="button" data-theme="bg-theme-dots" onclick="selectTheme('bg-theme-dots')" title="いちごドット"
+                        class="theme-swatch-btn w-5 h-5 rounded-full bg-[#fff0f6] border-2 border-pink-300 transition"
+                        style="background-image: radial-gradient(#ff7aa8 1.5px, transparent 1.5px); background-size: 6px 6px;"></button>
+                </div>
+            </div>
+
+            <!-- タイトル入力 ＋ 右端にコンパクトな12種類の気分スタンプ -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-start justify-between gap-2.5">
+                <div class="flex-1 min-w-0">
+                    <label for="diaryTitleInput" class="block text-[11px] font-bold text-rose-700/80 mb-1">タイトル</label>
+                    <input type="text" id="diaryTitleInput" maxlength="40"
+                        placeholder="例：おいしいケーキを食べた日🍰"
+                        class="w-full bg-white/95 border border-pink-200 focus:border-rose-400 focus:outline-none rounded-xl px-3 py-2 text-sm text-rose-950 placeholder:text-pink-300" />
+                </div>
+                <div class="shrink-0 sm:text-right">
+                    <span class="block text-[11px] font-bold text-rose-700/80 mb-1">今日の気分</span>
+                    <div id="moodMiniGrid"
+                        class="grid grid-cols-6 gap-1 bg-white/95 border border-pink-200 rounded-xl p-1 inline-grid">
+                        <!-- JavaScriptで12種類のミニ気分スタンプを描画 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 日記本文入力 -->
+            <div>
+                <textarea id="diaryContentInput" rows="3"
+                    placeholder="今日あった嬉しいことや、感じたことを自由に書いてみよう…✏️"
+                    class="w-full bg-white/95 border border-pink-200 focus:border-rose-400 focus:outline-none rounded-2xl px-3.5 py-2.5 text-sm text-rose-950 placeholder:text-pink-300 resize-y"></textarea>
+            </div>
+
+            <!-- 写真添付（＋マーク付き） ＆ 保存ボタン -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <div class="flex items-center gap-2">
+                    <input type="file" id="photoFileInput" accept="image/*" class="hidden" onchange="handlePhotoSelected(event)" />
+                    <button type="button" onclick="document.getElementById('photoFileInput').click()"
+                        class="inline-flex items-center gap-1.5 bg-white hover:bg-pink-50 border border-dashed border-rose-400 text-rose-600 text-xs font-extrabold px-3 py-1.5 rounded-full transition">
+                        <span class="w-5 h-5 rounded-full bg-rose-500 text-white text-sm font-black inline-flex items-center justify-center leading-none">＋</span>
+                        <span>写真を追加</span>
+                    </button>
+                    <div id="photoPreviewContainer"></div>
+                </div>
+
+                <button type="button" onclick="saveDiaryEntry()"
+                    class="ml-auto bg-gradient-to-r from-pink-400 to-rose-500 hover:from-pink-500 hover:to-rose-600 text-white text-xs sm:text-sm font-extrabold px-5 py-2.5 rounded-full shadow-md hover:shadow-lg active:scale-95 transition">
+                    💖 日記を保存してスタンプを押す
+                </button>
+            </div>
+        </section>
+
+        <!-- ③ 過去の日記の振り返り機能 ＆ ④ 物質化機能（まとめて本にする） -->
+        <section class="bg-white border-2 border-pink-200 rounded-[1.5rem] p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-pink-200 pb-2.5">
+                <h2 class="text-sm sm:text-base font-black text-rose-600 flex items-center gap-1.5">
+                    <span>📖</span>
+                    <span>過去の日記の振り返り</span>
+                </h2>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="tabListBtn" onclick="switchArchiveView('list')"
+                        class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-rose-500 text-white border border-rose-500 transition">
+                        📋 一覧表示
+                    </button>
+                    <button type="button" id="tabCalBtn" onclick="switchArchiveView('calendar')"
+                        class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-white text-pink-700 border border-pink-200 hover:bg-pink-50 transition">
+                        📅 カレンダー
+                    </button>
+                    <button type="button" onclick="openBookModal()"
+                        class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-100 to-orange-100 hover:from-amber-200 hover:to-orange-200 text-amber-900 border border-amber-300 shadow-2xs transition flex items-center gap-1">
+                        <span>📚</span> まとめて本にする
+                    </button>
+                </div>
+            </div>
+
+            <!-- 一覧表示ビュー -->
+            <div id="diaryEntriesList" class="space-y-2.5">
+                <!-- JavaScriptで過去の日記一覧を描画 -->
+            </div>
+
+            <!-- カレンダー表示ビュー -->
+            <div id="calendarViewContainer" class="hidden space-y-2">
+                <div class="flex items-center justify-between px-1">
+                    <button type="button" onclick="changeCalendarMonth(-1)"
+                        class="text-xs font-extrabold text-rose-600 bg-pink-50 hover:bg-pink-100 border border-pink-200 rounded-lg px-2.5 py-1">
+                        ◀ 前月
+                    </button>
+                    <span id="calendarMonthHeader" class="text-sm font-black text-rose-700">2026年 12月</span>
+                    <button type="button" onclick="changeCalendarMonth(1)"
+                        class="text-xs font-extrabold text-rose-600 bg-pink-50 hover:bg-pink-100 border border-pink-200 rounded-lg px-2.5 py-1">
+                        次月 ▶
+                    </button>
+                </div>
+                <div id="calendarGrid" class="grid grid-cols-7 gap-1 text-center">
+                    <!-- JavaScriptでカレンダーを描画 -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 写真拡大モーダル -->
+    <div id="photoZoomModal" onclick="closePhotoZoomModal()"
+        class="hidden fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div onclick="event.stopPropagation()" class="relative max-w-lg w-full bg-white rounded-3xl p-3 shadow-2xl border-2 border-pink-200">
+            <button type="button" onclick="closePhotoZoomModal()"
+                class="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-rose-500 text-white font-black text-sm shadow-md flex items-center justify-center">
+                ✕
+            </button>
+            <img id="zoomedPhotoImg" src="" alt="拡大写真" class="w-full max-h-[75vh] object-contain rounded-2xl" />
+        </div>
+    </div>
+
+    <!-- 物質化機能：まとめて本にする（月ごと・全期間・期間指定を選べる製本プレビュー＆印刷・PDF保存モーダル） -->
+    <div id="printModal" onclick="closePrintModal()"
+        class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div id="printModalCard" onclick="event.stopPropagation()"
+            class="bg-white rounded-[1.8rem] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl border-2 border-pink-200 relative space-y-3">
+            <div class="no-print flex items-start justify-between gap-2 border-b border-pink-100 pb-2.5">
+                <div>
+                    <h3 class="text-sm sm:text-base font-black text-pink-800">📚 まとめて本にする（物質化ブック製本）</h3>
+                    <p class="text-[11px] text-gray-500">1ヶ月ごと・全期間・好きな期間を自由に選んで1冊の本に製本できます</p>
+                </div>
+                <button type="button" onclick="closePrintModal()"
+                    class="w-7 h-7 shrink-0 rounded-full bg-pink-50 hover:bg-pink-100 text-pink-700 font-bold text-xs flex items-center justify-center">
+                    ✕
+                </button>
+            </div>
+
+            <!-- 製本範囲の選択コントロール（月ごと / 全期間 / 期間指定） -->
+            <div class="no-print bg-pink-50/80 border border-pink-200 rounded-2xl p-3 space-y-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[11px] font-extrabold text-pink-900 mr-1">📖 まとめ方:</span>
+                    <button type="button" id="modeMonthBtn" onclick="setBookRangeMode('month')"
+                        class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-rose-500 text-white border border-rose-500 transition">
+                        📅 月ごと
+                    </button>
+                    <button type="button" id="modeAllBtn" onclick="setBookRangeMode('all')"
+                        class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-white text-pink-700 border border-pink-200 hover:bg-pink-50 transition">
+                        ✨ すべてまとめて
+                    </button>
+                    <button type="button" id="modeCustomBtn" onclick="setBookRangeMode('custom')"
+                        class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-white text-pink-700 border border-pink-200 hover:bg-pink-50 transition">
+                        🗓️ 期間を指定
+                    </button>
+                </div>
+
+                <!-- 月ごと選択エリア -->
+                <div id="rangeMonthControl" class="flex items-center gap-2 pt-0.5">
+                    <label for="bookMonthSelect" class="text-[11px] font-bold text-pink-800">対象の月:</label>
+                    <select id="bookMonthSelect" onchange="renderCustomBook()"
+                        class="text-xs font-extrabold text-rose-700 bg-white border border-pink-200 rounded-full px-3 py-1 focus:outline-none focus:ring-2 focus:ring-rose-300">
+                    </select>
+                </div>
+
+                <!-- 好きな期間指定エリア（開始日〜終了日） -->
+                <div id="rangeCustomControl" class="hidden flex flex-wrap items-center gap-2 pt-0.5">
+                    <label for="bookStartDate" class="text-[11px] font-bold text-pink-800">期間:</label>
+                    <input type="date" id="bookStartDate" onchange="renderCustomBook()"
+                        class="text-xs font-bold text-rose-700 bg-white border border-pink-200 rounded-full px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-rose-300" />
+                    <span class="text-xs font-bold text-pink-700">〜</span>
+                    <input type="date" id="bookEndDate" onchange="renderCustomBook()"
+                        class="text-xs font-bold text-rose-700 bg-white border border-pink-200 rounded-full px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-rose-300" />
+                </div>
+            </div>
+
+            <!-- 実際の紙の製本レイアウトエリア（表紙＋選んだ範囲の本文ページ） -->
+            <div id="paperDiarySheet" class="space-y-5">
+                <!-- JavaScriptで表紙と日記ページを描画 -->
+            </div>
+
+            <div class="no-print flex items-center justify-between gap-2 pt-2 border-t border-pink-100">
+                <span class="text-[10px] font-bold text-gray-400">※ A4・B5用紙への印刷やPDF保存に対応しています</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closePrintModal()"
+                        class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2 px-4 rounded-full text-xs transition">
+                        とじる
+                    </button>
+                    <button type="button" onclick="window.print()"
+                        class="bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-extrabold py-2 px-5 rounded-full text-xs shadow-sm transition flex items-center gap-1.5">
+                        <span>🖨️</span> この本を印刷 / PDF製本
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toastMessage"
+        class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-rose-600 text-white text-xs font-extrabold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-all duration-300 z-50">
+    </div>
+
+    <script>
+        // ================== 定数・状態管理 ==================
+        const MAX_STAMPS = 15;
+        const MOOD_LIST = ['🐰', '🍓', '💖', '🌸', '🍰', '🐱', '🎀', '🌟', '🧸', '🌷', '🍑', '🍀'];
+        let pendingPhotoDataUrl = null;
+        let currentCalYear = new Date().getFullYear();
+        let currentCalMonth = new Date().getMonth();
+
+        // 日付ユーティリティ
+        function getTodayString() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function getPrevDateString(isoDate) {
+            const [y, m, d] = isoDate.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            dt.setDate(dt.getDate() - 1);
+            return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        }
+
+        function formatShortMD(isoDate) {
+            const parts = isoDate.split('-');
+            return `${Number(parts[1])}/${Number(parts[2])}`;
+        }
+
+        function formatFullJapaneseDate(isoDate) {
+            const [y, m, d] = isoDate.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+            return `${y}年${m}月${d}日（${weekdays[dt.getDay()]}）`;
+        }
+
+        // 初期状態：1マス目に「🍓（いちご）」スタンプ＆サンプル日記
+        function createInitialState() {
+            const today = getTodayString();
+            const yesterday = getPrevDateString(today);
+            const twoDaysAgo = getPrevDateString(yesterday);
+            return {
+                completedCards: 0,
+                currentStamps: [
+                    { date: yesterday, mood: '🍓', isReward: false }
+                ],
+                entries: [
+                    {
+                        id: 1,
+                        date: twoDaysAgo,
+                        title: 'カフェでお気に入りの本を読んだ日🌸',
+                        mood: '🌸',
+                        content: '静かな午後にゆっくり読書をしてリフレッシュできたよ。やさしい気持ちになれた日。',
+                        photo: null,
+                        stamped: false,
+                        font: 'font-mincho',
+                        theme: 'bg-theme-cream'
+                    },
+                    {
+                        id: 2,
+                        date: yesterday,
+                        title: 'はじめてのスタンプ日記🍓',
+                        mood: '🍓',
+                        content: '今日から毎日少しずつ記録をつけていこう！15個たまるのが楽しみ💖✨',
+                        photo: null,
+                        stamped: true,
+                        font: 'font-maru',
+                        theme: 'bg-theme-pink'
+                    }
+                ],
+                selectedMood: '🍓',
+                selectedFont: 'font-maru',
+                selectedTheme: 'bg-theme-pink'
+            };
+        }
+
+        let state = createInitialState();
+
+        function escapeHtml(text) {
+            return String(text).replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[ch]));
+        }
+
+        function showToast(msg, icon = '✨') {
+            const el = document.getElementById('toastMessage');
+            el.textContent = `${icon} ${msg}`;
+            el.classList.remove('opacity-0', 'translate-y-2');
+            el.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                el.classList.remove('opacity-100', 'translate-y-0');
+                el.classList.add('opacity-0', 'translate-y-2');
+            }, 2600);
+        }
+
+        // ================== 1. スタンプラリー描画（15個のハート型マス） ==================
+        function renderStampGrid() {
+            const grid = document.getElementById('heartStampGrid');
+            grid.innerHTML = '';
+            document.getElementById('stampProgressText').textContent = `${state.currentStamps.length} / ${MAX_STAMPS}`;
+
+            for (let i = 0; i < MAX_STAMPS; i++) {
+                const stamp = state.currentStamps[i];
+                const isGoal = (i === MAX_STAMPS - 1);
+
+                let fillColor = '#fff5f9';
+                let strokeColor = '#f5b8ce';
+                let dashArray = stamp ? 'none' : '3 2.5';
+
+                if (stamp) {
+                    fillColor = isGoal ? '#fff0c2' : '#ffd9e8';
+                    strokeColor = isGoal ? '#f2a93b' : '#ff7aa8';
+                } else if (isGoal) {
+                    fillColor = '#fff9e6';
+                    strokeColor = '#f2b84b';
+                }
+
+                let innerHtml = '';
+                if (stamp) {
+                    innerHtml = `
+                        <span class="text-lg sm:text-xl leading-none animate-stamp">${stamp.mood}</span>
+                        <span class="text-[9px] font-extrabold text-rose-600 leading-none mt-0.5">${formatShortMD(stamp.date)}</span>
+                    `;
+                } else if (isGoal) {
+                    innerHtml = `<span class="text-[9px] font-black text-amber-600 leading-tight text-center">ご褒美<br>🎁</span>`;
+                } else {
+                    innerHtml = `<span class="text-[11px] font-bold text-pink-300">${i + 1}</span>`;
+                }
+
+                const slot = document.createElement('div');
+                slot.className = 'relative flex items-center justify-center h-12 sm:h-13 select-none';
+                slot.innerHTML = `
+                    <svg class="w-12 h-11 sm:w-[52px] sm:h-[48px] overflow-visible transition-transform ${stamp ? 'scale-105' : ''}" viewBox="0 0 64 58">
+                        <path d="M32 53 C32 53 6 36 6 19 C6 10 13 4 21 4 C26.5 4 30.5 7.5 32 11 C33.5 7.5 37.5 4 43 4 C51 4 58 10 58 19 C58 36 32 53 32 53 Z"
+                            fill="${fillColor}" stroke="${strokeColor}" stroke-width="2.4" stroke-dasharray="${dashArray}" stroke-linejoin="round" />
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center pb-0.5 pointer-events-none">
+                        ${innerHtml}
+                    </div>
+                `;
+                grid.appendChild(slot);
+            }
+
+            updateStreakBadge();
+        }
+
+        function updateStreakBadge() {
+            const uniqueDates = [...new Set(state.entries.map(e => e.date))].sort().reverse();
+            let streak = 1;
+            if (uniqueDates.length > 0) {
+                let count = 1;
+                let cursor = uniqueDates[0];
+                for (let i = 1; i < uniqueDates.length; i++) {
+                    if (uniqueDates[i] === getPrevDateString(cursor)) {
+                        count++;
+                        cursor = uniqueDates[i];
+                    } else {
+                        break;
+                    }
+                }
+                streak = count;
+            }
+            document.getElementById('streakBadge').textContent = `🔥 連続 ${streak}日記録中！`;
+        }
+
+        // ================== 2. カスタム機能（フォント・背景・ミニ気分スタンプ） ==================
+        window.selectFont = function(fontClass) {
+            state.selectedFont = fontClass;
+            const card = document.getElementById('diaryEditorCard');
+            card.classList.remove('font-maru', 'font-yomogi', 'font-mincho', 'font-pop');
+            card.classList.add(fontClass);
+
+            document.querySelectorAll('.font-select-btn').forEach(btn => {
+                if (btn.dataset.font === fontClass) {
+                    btn.className = `font-select-btn ${btn.dataset.font} text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500 text-white border border-rose-500 transition`;
+                } else {
+                    btn.className = `font-select-btn ${btn.dataset.font} text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white text-rose-800 border border-pink-200 hover:bg-pink-50 transition`;
+                }
+            });
+        };
+
+        window.selectTheme = function(themeClass) {
+            state.selectedTheme = themeClass;
+            const card = document.getElementById('diaryEditorCard');
+            card.classList.remove('bg-theme-pink', 'bg-theme-cream', 'bg-theme-lavender', 'bg-theme-dots');
+            card.classList.add(themeClass);
+
+            document.querySelectorAll('.theme-swatch-btn').forEach(btn => {
+                if (btn.dataset.theme === themeClass) {
+                    btn.classList.add('ring-2', 'ring-rose-400', 'scale-110');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-rose-400', 'scale-110');
+                }
+            });
+        };
+
+        function renderMoodMiniGrid() {
+            const grid = document.getElementById('moodMiniGrid');
+            grid.innerHTML = '';
+            MOOD_LIST.forEach(emoji => {
+                const isSelected = (emoji === state.selectedMood);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = emoji;
+                btn.className = isSelected
+                    ? 'w-6 h-6 rounded-lg bg-pink-100 border border-rose-400 text-xs flex items-center justify-center scale-105 transition'
+                    : 'w-6 h-6 rounded-lg bg-transparent hover:bg-pink-50 border border-transparent text-xs flex items-center justify-center transition';
+                btn.onclick = () => {
+                    state.selectedMood = emoji;
+                    renderMoodMiniGrid();
+                };
+                grid.appendChild(btn);
+            });
+        }
+
+        // 写真添付（自動リサイズ＆プレビュー）
+        window.handlePhotoSelected = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 640;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round(h * (maxDim / w));
+                            w = maxDim;
+                        } else {
+                            w = Math.round(w * (maxDim / h));
+                            h = maxDim;
+                        }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    pendingPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                    renderPhotoPreview();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        function renderPhotoPreview() {
+            const container = document.getElementById('photoPreviewContainer');
+            if (!pendingPhotoDataUrl) {
+                container.innerHTML = '';
+                return;
+            }
+            container.innerHTML = `
+                <div class="relative inline-block">
+                    <img src="${pendingPhotoDataUrl}" alt="添付写真" class="w-10 h-10 object-cover rounded-xl border-2 border-pink-300" />
+                    <button type="button" onclick="removePendingPhoto()"
+                        class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
+                        ✕
+                    </button>
+                </div>
+            `;
+        }
+
+        window.removePendingPhoto = function() {
+            pendingPhotoDataUrl = null;
+            document.getElementById('photoFileInput').value = '';
+            renderPhotoPreview();
+        };
+
+        // ================== 3. 日記保存 ＆ 1日1スタンプ付与 ==================
+        function updateTodayHeaderStatus() {
+            const today = getTodayString();
+            document.getElementById('todayDateLabel').textContent = `📅 ${formatFullJapaneseDate(today)}`;
+            const stampedToday = state.currentStamps.some(s => s.date === today);
+            const statusEl = document.getElementById('todayStampStatus');
+            if (stampedToday) {
+                statusEl.textContent = '✅ 今日のスタンプは獲得済みです';
+                statusEl.className = 'text-[11px] font-bold text-gray-400';
+            } else {
+                statusEl.textContent = '✨ 今日のスタンプを押せます（1日1回）';
+                statusEl.className = 'text-[11px] font-bold text-rose-600';
+            }
+        }
+
+        window.saveDiaryEntry = function() {
+            const titleVal = document.getElementById('diaryTitleInput').value.trim();
+            const contentVal = document.getElementById('diaryContentInput').value.trim();
+            if (!contentVal) {
+                showToast('日記の文章を少し書いてみてね！', '✏️');
+                return;
+            }
+
+            const today = getTodayString();
+            const alreadyStampedToday = state.currentStamps.some(s => s.date === today);
+            let gotStamp = false;
+            let toastMsg = '日記を保存しました！';
+
+            if (!alreadyStampedToday) {
+                gotStamp = true;
+                if (state.currentStamps.length >= MAX_STAMPS) {
+                    state.completedCards++;
+                    state.currentStamps = [{ date: today, mood: state.selectedMood, isReward: false }];
+                    toastMsg = '15個達成おめでとう！新しいカードが始まったよ✨';
+                } else {
+                    const isRewardSlot = (state.currentStamps.length === MAX_STAMPS - 1);
+                    state.currentStamps.push({
+                        date: today,
+                        mood: state.selectedMood,
+                        isReward: isRewardSlot
+                    });
+                    toastMsg = isRewardSlot
+                        ? '15個目のご褒美スタンプ達成おめでとう！！🎁'
+                        : `${state.currentStamps.length}個目のスタンプ「${state.selectedMood}」をゲット！`;
+                }
+            }
+
+            state.entries.unshift({
+                id: Date.now(),
+                date: today,
+                title: titleVal || `${state.selectedMood} きょうの日記`,
+                mood: state.selectedMood,
+                content: contentVal,
+                photo: pendingPhotoDataUrl,
+                stamped: gotStamp,
+                font: state.selectedFont,
+                theme: state.selectedTheme
+            });
+
+            // 入力フォームリセット
+            document.getElementById('diaryTitleInput').value = '';
+            document.getElementById('diaryContentInput').value = '';
+            removePendingPhoto();
+
+            renderStampGrid();
+            updateTodayHeaderStatus();
+            renderDiaryEntries();
+            renderCalendar();
+            showToast(toastMsg, '💖');
+        };
+
+        // ================== 4. 過去の日記の振り返り（一覧 ＆ カレンダー） ==================
+        window.switchArchiveView = function(view) {
+            const listEl = document.getElementById('diaryEntriesList');
+            const calEl = document.getElementById('calendarViewContainer');
+            const tabList = document.getElementById('tabListBtn');
+            const tabCal = document.getElementById('tabCalBtn');
+
+            if (view === 'list') {
+                listEl.classList.remove('hidden');
+                calEl.classList.add('hidden');
+                tabList.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-rose-500 text-white border border-rose-500 transition';
+                tabCal.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-white text-pink-700 border border-pink-200 hover:bg-pink-50 transition';
+            } else {
+                listEl.classList.add('hidden');
+                calEl.classList.remove('hidden');
+                tabCal.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-rose-500 text-white border border-rose-500 transition';
+                tabList.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-white text-pink-700 border border-pink-200 hover:bg-pink-50 transition';
+                renderCalendar();
+            }
+        };
+
+        function renderDiaryEntries() {
+            const list = document.getElementById('diaryEntriesList');
+            list.innerHTML = '';
+
+            if (state.entries.length === 0) {
+                list.innerHTML = `<p class="text-center text-xs text-gray-400 py-6">まだ日記がありません。今日のできごとを書いてみよう！</p>`;
+                return;
+            }
+
+            state.entries.forEach(entry => {
+                const fontCls = entry.font || 'font-maru';
+                const themeCls = entry.theme || 'bg-theme-pink';
+                const displayTitle = escapeHtml(entry.title || '無題の日記');
+                const photoHtml = entry.photo
+                    ? `<div class="mt-2"><img src="${entry.photo}" onclick="openPhotoZoomModal('${entry.photo}')" alt="思い出写真" class="max-h-32 rounded-xl border-2 border-pink-200 cursor-zoom-in object-cover bg-white" /></div>`
+                    : '';
+
+                const card = document.createElement('div');
+                card.className = `${themeCls} ${fontCls} border-2 rounded-2xl p-3 shadow-2xs transition`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-full bg-white border border-pink-200 flex items-center justify-center text-base shadow-2xs">
+                                ${entry.mood}
+                            </span>
+                            <div>
+                                <span class="text-[11px] font-bold text-rose-500 block leading-none">${formatFullJapaneseDate(entry.date)}</span>
+                                ${entry.stamped
+                                    ? '<span class="text-[10px] font-bold text-pink-600">💖 スタンプ済</span>'
+                                    : '<span class="text-[10px] font-bold text-gray-400">📝 メモ</span>'}
+                            </div>
+                        </div>
+                        <button type="button" onclick="deleteEntry(${entry.id})" title="削除"
+                            class="text-[10px] text-gray-400 hover:text-rose-500 px-1.5 py-0.5 rounded-lg hover:bg-rose-50 transition">
+                            削除
+                        </button>
+                    </div>
+                    <h3 class="text-xs sm:text-sm font-black text-pink-900 break-words">${displayTitle}</h3>
+                    <p class="text-xs text-gray-700 font-medium whitespace-pre-wrap break-words leading-snug mt-0.5">${escapeHtml(entry.content)}</p>
+                    ${photoHtml}
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        window.deleteEntry = function(id) {
+            state.entries = state.entries.filter(e => e.id !== id);
+            renderDiaryEntries();
+            renderCalendar();
+            updateStreakBadge();
+            showToast('日記を削除しました', '🗑️');
+        };
+
+        // カレンダー描画
+        window.changeCalendarMonth = function(delta) {
+            currentCalMonth += delta;
+            if (currentCalMonth < 0) {
+                currentCalMonth = 11;
+                currentCalYear--;
+            } else if (currentCalMonth > 11) {
+                currentCalMonth = 0;
+                currentCalYear++;
+            }
+            renderCalendar();
+        };
+
+        function renderCalendar() {
+            document.getElementById('calendarMonthHeader').textContent = `${currentCalYear}年 ${currentCalMonth + 1}月`;
+            const gridEl = document.getElementById('calendarGrid');
+            gridEl.innerHTML = '';
+
+            ['日', '月', '火', '水', '木', '金', '土'].forEach(dayName => {
+                const hd = document.createElement('div');
+                hd.className = 'text-[10px] font-extrabold text-rose-400 pb-1';
+                hd.textContent = dayName;
+                gridEl.appendChild(hd);
+            });
+
+            const firstWeekday = new Date(currentCalYear, currentCalMonth, 1).getDay();
+            const totalDays = new Date(currentCalYear, currentCalMonth + 1, 0).getDate();
+
+            for (let i = 0; i < firstWeekday; i++) {
+                gridEl.appendChild(document.createElement('div'));
+            }
+
+            for (let d = 1; d <= totalDays; d++) {
+                const iso = `${currentCalYear}-${String(currentCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const dayEntries = state.entries.filter(e => e.date === iso);
+                const cell = document.createElement('div');
+
+                if (dayEntries.length > 0) {
+                    cell.className = 'min-h-[48px] rounded-xl bg-pink-50 border-2 border-rose-300 p-1 flex flex-col items-center justify-between cursor-pointer hover:scale-105 transition shadow-2xs';
+                    cell.innerHTML = `
+                        <span class="text-[9px] font-extrabold text-rose-600 leading-none">${d}</span>
+                        <span class="text-base leading-none my-0.5">${dayEntries[dayEntries.length - 1].mood}</span>
+                    `;
+                    const targetMonth = `${currentCalYear}-${String(currentCalMonth + 1).padStart(2, '0')}`;
+                    cell.onclick = () => openBookModal('month', targetMonth);
+                } else {
+                    cell.className = 'min-h-[48px] rounded-xl bg-white border border-pink-100 p-1 flex flex-col items-center justify-start';
+                    cell.innerHTML = `<span class="text-[9px] font-bold text-gray-400 leading-none">${d}</span>`;
+                }
+                gridEl.appendChild(cell);
+            }
+        }
+
+        // ================== 5. 物質化機能：まとめて本にする（月ごと・全期間・期間指定） ==================
+        let currentBookRangeMode = 'month';
+
+        window.openBookModal = function(initialMode = 'month', targetYearMonth = null) {
+            if (state.entries.length === 0) {
+                showToast('本にまとめる日記がまだありません', '📝');
+                return;
+            }
+
+            // 月ごとの選択肢をセット
+            const monthsSet = new Set(state.entries.map(e => e.date.slice(0, 7)));
+            const monthsList = Array.from(monthsSet).sort().reverse();
+            const selectEl = document.getElementById('bookMonthSelect');
+            if (selectEl) {
+                selectEl.innerHTML = monthsList.map(ym => {
+                    const [y, m] = ym.split('-');
+                    const count = state.entries.filter(e => e.date.startsWith(ym)).length;
+                    return `<option value="${ym}">${y}年 ${Number(m)}月（${count}日分）</option>`;
+                }).join('');
+
+                if (targetYearMonth && monthsSet.has(targetYearMonth)) {
+                    selectEl.value = targetYearMonth;
+                } else {
+                    selectEl.value = monthsList[0];
+                }
+            }
+
+            // 期間指定の初期日付（最古の日〜最新の日）をセット
+            const sortedDates = state.entries.map(e => e.date).sort();
+            const startInput = document.getElementById('bookStartDate');
+            const endInput = document.getElementById('bookEndDate');
+            if (startInput && endInput && sortedDates.length > 0) {
+                startInput.value = sortedDates[0];
+                endInput.value = sortedDates[sortedDates.length - 1];
+            }
+
+            setBookRangeMode(initialMode);
+            const modal = document.getElementById('printModal');
+            if (modal) modal.classList.remove('hidden');
+        };
+
+        window.setBookRangeMode = function(mode) {
+            currentBookRangeMode = mode;
+
+            const btnMap = {
+                month: document.getElementById('modeMonthBtn'),
+                all: document.getElementById('modeAllBtn'),
+                custom: document.getElementById('modeCustomBtn')
+            };
+
+            Object.entries(btnMap).forEach(([key, btn]) => {
+                if (!btn) return;
+                if (key === mode) {
+                    btn.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-rose-500 text-white border border-rose-500 transition';
+                } else {
+                    btn.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-white text-pink-700 border border-pink-200 hover:bg-pink-50 transition';
+                }
+            });
+
+            const monthCtrl = document.getElementById('rangeMonthControl');
+            const customCtrl = document.getElementById('rangeCustomControl');
+            if (monthCtrl) monthCtrl.classList.toggle('hidden', mode !== 'month');
+            if (customCtrl) customCtrl.classList.toggle('hidden', mode !== 'custom');
+
+            renderCustomBook();
+        };
+
+        window.renderCustomBook = function() {
+            const sheet = document.getElementById('paperDiarySheet');
+            if (!sheet) return;
+
+            let filteredEntries = [];
+            let subtitleLabel = '';
+            let sectionTitleLabel = '';
+
+            if (currentBookRangeMode === 'month') {
+                const ym = document.getElementById('bookMonthSelect')?.value;
+                if (!ym) return;
+                const [y, m] = ym.split('-');
+                filteredEntries = state.entries.filter(e => e.date.startsWith(ym));
+                subtitleLabel = `${y}年 ${Number(m)}月の記録`;
+                sectionTitleLabel = `📖 ${y}年${Number(m)}月の日記ページ`;
+            } else if (currentBookRangeMode === 'all') {
+                filteredEntries = [...state.entries];
+                const sorted = filteredEntries.map(e => e.date).sort();
+                subtitleLabel = sorted.length > 0
+                    ? `全期間の記録（${formatShortMD(sorted[0])} 〜 ${formatShortMD(sorted[sorted.length - 1])}）`
+                    : 'すべての記録';
+                sectionTitleLabel = '📖 すべての思い出ページ';
+            } else if (currentBookRangeMode === 'custom') {
+                const startVal = document.getElementById('bookStartDate')?.value;
+                const endVal = document.getElementById('bookEndDate')?.value;
+                filteredEntries = state.entries.filter(e => {
+                    if (startVal && e.date < startVal) return false;
+                    if (endVal && e.date > endVal) return false;
+                    return true;
+                });
+                const sText = startVal ? formatFullJapaneseDate(startVal) : '最初';
+                const eText = endVal ? formatFullJapaneseDate(endVal) : '最新';
+                subtitleLabel = `${sText} 〜 ${eText}`;
+                sectionTitleLabel = '📖 指定期間の日記ページ';
+            }
+
+            // 日付昇順（古い日→新しい日）に並べ替え
+            filteredEntries.sort((a, b) => a.date.localeCompare(b.date));
+
+            if (filteredEntries.length === 0) {
+                sheet.innerHTML = `
+                    <div class="rounded-2xl border-2 border-dashed border-pink-200 p-8 text-center text-xs text-gray-400">
+                        指定した期間には日記がありません。別の月や期間を選んでみてね🌸
+                    </div>
+                `;
+                return;
+            }
+
+            const uniqueDaysCount = new Set(filteredEntries.map(e => e.date)).size;
+            const moodSummary = filteredEntries.map(e => e.mood).join(' ');
+
+            // 本の表紙デザイン
+            const coverHtml = `
+                <div class="rounded-2xl border-4 border-double border-pink-300 bg-gradient-to-b from-[#fff5f9] via-[#ffffff] to-[#fff0f6] p-5 sm:p-7 text-center shadow-sm space-y-3 relative overflow-hidden">
+                    <div class="inline-block bg-rose-100 text-rose-700 text-[10px] font-black px-3 py-0.5 rounded-full tracking-widest border border-rose-200">
+                        MY STAMP MEMORY BOOK
+                    </div>
+                    <div class="space-y-1">
+                        <p class="text-xs font-extrabold text-pink-500">${escapeHtml(subtitleLabel)}</p>
+                        <h4 class="text-lg sm:text-xl font-black text-pink-900 tracking-wider">
+                            ♥ わたしのスタンプ思い出ブック ♥
+                        </h4>
+                    </div>
+                    <div class="bg-white/90 rounded-xl p-3 border border-pink-200 max-w-md mx-auto space-y-1.5">
+                        <p class="text-[10px] font-bold text-gray-500">この期間に集めた気分スタンプ</p>
+                        <p class="text-lg tracking-widest leading-relaxed">${moodSummary || '🍓'}</p>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-center gap-4 text-[11px] font-extrabold text-pink-700 pt-1">
+                        <span>📖 記録ページ数：全 ${filteredEntries.length} ページ（${uniqueDaysCount}日分）</span>
+                        <span>💖 スタンプ達成：${state.currentStamps.length} / ${MAX_STAMPS} 個</span>
+                    </div>
+                </div>
+            `;
+
+            // 本文ページ（日付順）
+            const pagesHtml = filteredEntries.map((entry, idx) => {
+                const fontCls = entry.font || 'font-maru';
+                const themeCls = entry.theme || 'bg-theme-pink';
+                return `
+                    <article class="${themeCls} ${fontCls} rounded-2xl p-4 border-2 border-pink-200/90 space-y-2 shadow-2xs">
+                        <div class="flex items-center justify-between border-b border-pink-200/80 pb-1.5">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[10px] font-black bg-rose-500 text-white px-2 py-0.5 rounded-full">
+                                    P.${idx + 1}
+                                </span>
+                                <span class="text-xs font-extrabold text-rose-700">📅 ${formatFullJapaneseDate(entry.date)}</span>
+                            </div>
+                            <span class="text-xl">${entry.mood}</span>
+                        </div>
+                        <h5 class="text-sm font-black text-pink-950">${escapeHtml(entry.title || '無題の日記')}</h5>
+                        <p class="text-xs text-gray-800 whitespace-pre-wrap leading-relaxed">${escapeHtml(entry.content)}</p>
+                        ${entry.photo ? `<div class="pt-1.5"><img src="${entry.photo}" alt="思い出写真" class="max-h-44 rounded-xl border-2 border-pink-200 object-contain bg-white"></div>` : ''}
+                    </article>
+                `;
+            }).join('');
+
+            sheet.innerHTML = `
+                ${coverHtml}
+                <div class="flex items-center gap-2 px-1">
+                    <span class="h-px flex-1 bg-pink-200"></span>
+                    <span class="text-[11px] font-black text-pink-600 tracking-wider">${escapeHtml(sectionTitleLabel)}</span>
+                    <span class="h-px flex-1 bg-pink-200"></span>
+                </div>
+                <div class="space-y-3">
+                    ${pagesHtml}
+                </div>
+            `;
+        };
+
+        window.closePrintModal = function() {
+            const modal = document.getElementById('printModal');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        // 写真拡大モーダル
+        window.openPhotoZoomModal = function(src) {
+            document.getElementById('zoomedPhotoImg').src = src;
+            document.getElementById('photoZoomModal').classList.remove('hidden');
+        };
+        window.closePhotoZoomModal = function() {
+            document.getElementById('photoZoomModal').classList.add('hidden');
+        };
+
+        // 白うさぎのリアクション
+        const BUNNY_MESSAGES = [
+            '今日もおつかれさま💖✨',
+            '1日1スタンプ、応援してるよ🍓',
+            '好きな期間をまとめて本にできるよ📚✨',
+            '好きなフォントで書いてみてね🌸'
+        ];
+        let bunnyMsgIndex = 0;
+        window.interactWithBunny = function() {
+            const svgWrap = document.getElementById('bunnySvgContainer');
+            svgWrap.classList.remove('bunny-hop');
+            void svgWrap.offsetWidth;
+            svgWrap.classList.add('bunny-hop');
+
+            bunnyMsgIndex = (bunnyMsgIndex + 1) % BUNNY_MESSAGES.length;
+            document.getElementById('bunnySpeechBubble').textContent = BUNNY_MESSAGES[bunnyMsgIndex];
+        };
+
+        // リセット機能
+        window.resetDemoState = function() {
+            state = createInitialState();
+            selectFont('font-maru');
+            selectTheme('bg-theme-pink');
+            renderMoodMiniGrid();
+            renderStampGrid();
+            updateTodayHeaderStatus();
+            renderDiaryEntries();
+            renderCalendar();
+            showToast('1マス目🍓の初期状態に戻しました', '↺');
+        };
+
+        // 初期化実行
+        window.onload = function() {
+            renderStampGrid();
+            renderMoodMiniGrid();
+            updateTodayHeaderStatus();
+            renderDiaryEntries();
+            renderCalendar();
+        };
+    </script>
+</body>
+</html>
